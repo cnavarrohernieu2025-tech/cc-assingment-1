@@ -148,4 +148,82 @@ app.py again then invalidated the COPY layer, which invalidated
 `pip install` right after it, causing it to actually re-run (2.9s, see
 evidence/cache-bad.txt) even though requirements.txt never changed. The
 rule broken: order instructions from least- to most-frequently-changing.
+## Part C — Azure Deployment
 
+### Setup
+- Resource group: `rg-cc-a1-carlota`, region: `francecentral`
+  (the subscription's "Allowed resource deployment regions" policy only
+  permits germanywestcentral, polandcentral, spaincentral, francecentral,
+  switzerlandnorth — westeurope/northeurope/swedencentral are NOT allowed
+  despite what the error message initially suggested)
+- Registry: `ccacr927022323` (Basic SKU, admin enabled)
+- Had to register two resource providers the first time this subscription
+  used them:
+- Built on Apple Silicon (arm64), so images had to be rebuilt for ACI with
+  `--platform linux/amd64`, otherwise ACI failed with
+  `ImageOsTypeNotMatchContainerGroup`.
+
+### Commands used
+
+```bash
+# Resource group + registry
+az group create -n rg-cc-a1-carlota -l francecentral
+az acr create -g rg-cc-a1-carlota -n ccacr927022323 --sku Basic --admin-enabled true
+
+# Build for the right architecture, tag, push
+docker build --platform linux/amd64 -t ccacr927022323.azurecr.io/cc-demo:1.0 .
+az acr login -n ccacr927022323
+docker push ccacr927022323.azurecr.io/cc-demo:1.0
+
+# Credentials
+ACR_USER=$(az acr credential show -n ccacr927022323 --query username -o tsv)
+ACR_PASS=$(az acr credential show -n ccacr927022323 --query "passwords[0].value" -o tsv)
+
+# Deploy to ACI with a secure env var
+az container create -g rg-cc-a1-carlota -n cc-a1 \
+  --image ccacr927022323.azurecr.io/cc-demo:1.0 \
+  --registry-login-server ccacr927022323.azurecr.io \
+  --registry-username $ACR_USER --registry-password $ACR_PASS \
+  --ip-address Public --ports 8000 \
+  --os-type Linux --cpu 1 --memory 1 \
+  --location francecentral \
+  --secure-environment-variables GREETING="secret hello"
+
+# Verify
+IP=$(az container show -g rg-cc-a1-carlota -n cc-a1 --query ipAddress.ip -o tsv)
+curl http://$IP:8000/
+curl http://$IP:8000/healthz
+az container show -g rg-cc-a1-carlota -n cc-a1 --query "containers[0].environmentVariables"
+
+# Teardown
+az group delete -n rg-cc-a1-carlota --yes --no-wait
+```
+
+### Results
+- Public request to `http://<ip>:8000/` returned the injected greeting
+  and the container's hostname.
+- `/healthz` returned `{"status": "ok"}`.
+- `az container show` confirms the secure env var's value is hidden
+  (`"secureValue": null, "value": null`), even though the running app
+  clearly has and uses it.
+- The `/count` counter does **not** persist in ACI: there's no volume
+  mounted, and ACI's filesystem is ephemeral per container instance —
+  a redeploy or restart resets it to 0. Persisting it would require
+  an Azure File Share volume mounted at `/data`.
+
+### What I'd change for production
+- Use managed identity instead of ACR admin credentials, so no
+  registry password needs to be generated or stored at all.
+- Pin the image by digest rather than a mutable tag.
+- Use a production WSGI server (gunicorn) instead of Flask's dev server.
+- Store secrets in Azure Key Vault rather than passing them as
+  `--secure-environment-variables` on the CLI.
+- Mount an Azure File Share for `/data` so the counter survives restarts.
+- Add a container health probe/liveness check.
+
+### GenAI acknowledgement
+I used Claude to help understand the assignment brief, walk through
+Docker and Azure CLI commands step by step, and troubleshoot several
+Azure policy/provider registration errors. I ran every command myself,
+verified the outputs, and wrote this README based on what I actually
+observed on my machine.
