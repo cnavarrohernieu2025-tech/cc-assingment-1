@@ -115,3 +115,37 @@ affect your grade. Write "None" if you used none.
 ## Sources
 
 TODO — anything non-trivial you did not write yourself.
+## Part B — Reasoning
+
+### B1: Image sizes
+- Dockerfile.a (python:3.12, single-stage): 1.62 GB
+- Dockerfile.b (python:3.12-slim, single-stage): 223 MB
+- Dockerfile (multi-stage, slim): 210 MB
+
+A→B saved ~1.4 GB. This is almost entirely the base OS: python:3.12 ships
+a full Debian install with build tools, compilers and dev libraries that
+python:3.12-slim doesn't include (see docker history: 679MB, 208MB, 63.7MB
+apt-get layers in the full image, absent from slim).
+
+B→C only saved ~13 MB. Multi-stage only helps when the build stage installs
+something the final image doesn't need. This project's dependencies are
+pure Python / prebuilt wheels, so there's nothing heavy to discard.
+Multi-stage would matter much more for a project whose dependencies
+compile from source (e.g. numpy, scikit-learn, psycopg2 without wheels),
+where the build stage needs gcc/build-essential that can add hundreds
+of MB, and the final stage discards all of it.
+
+### B2: Cache reuse
+After editing one line in app.py and rebuilding, `COPY requirements.txt .`
+and `RUN pip install` stayed CACHED, and only `COPY . .` re-ran (see
+evidence/cache-good.txt). Docker's cache invalidates a layer only if its
+own inputs changed, so ordering dependency-installation before the app
+code copy means a code edit doesn't force a slow reinstall.
+
+### B3: Broken cache order
+In Dockerfile.bad, `COPY . .` was moved before `RUN pip install`. Editing
+app.py again then invalidated the COPY layer, which invalidated
+`pip install` right after it, causing it to actually re-run (2.9s, see
+evidence/cache-bad.txt) even though requirements.txt never changed. The
+rule broken: order instructions from least- to most-frequently-changing.
+
