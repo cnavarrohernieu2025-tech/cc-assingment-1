@@ -1,0 +1,58 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 512B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.4s
+
+#3 [internal] load metadata for docker.io/library/python:3.12
+#3 DONE 0.5s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 118B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 189B done
+#5 DONE 0.0s
+
+#6 [stage-1 1/5] FROM docker.io/library/python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f
+#6 resolve docker.io/library/python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f 0.0s done
+#6 DONE 0.0s
+
+#7 [build 1/4] FROM docker.io/library/python:3.12@sha256:4d1caded1f729ae443eb803f26ffde7b61e696aeaef62f099abb6dd6b14257c7
+#7 resolve docker.io/library/python:3.12@sha256:4d1caded1f729ae443eb803f26ffde7b61e696aeaef62f099abb6dd6b14257c7 0.0s done
+#7 DONE 0.0s
+
+#8 [build 4/4] RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+#8 CACHED
+
+#9 [stage-1 3/5] COPY --from=build /install /usr/local
+#9 CACHED
+
+#10 [stage-1 2/5] RUN useradd --create-home --uid 10001 appuser  && mkdir /data && chown appuser:appuser /data
+#10 CACHED
+
+#11 [build 2/4] WORKDIR /app
+#11 CACHED
+
+#12 [build 3/4] COPY requirements.txt .
+#12 CACHED
+
+#13 [stage-1 4/5] WORKDIR /app
+#13 CACHED
+
+#14 [stage-1 5/5] COPY . .
+#14 DONE 0.0s
+
+#15 exporting to image
+#15 exporting layers 0.0s done
+#15 exporting manifest sha256:981d85d745b81582f90358443f8882d2402777c91723e95ba8b71eb4ccee48ed done
+#15 exporting config sha256:0f8cbc8b90bdbb52cf5b62911c75e5e140f3fcaa958d794b150d6ee917e877c5 done
+#15 exporting attestation manifest sha256:d546ae84a4793e842a091906e6c8373ec9f8b0f446ec2a76babe5a115849ca92 done
+#15 exporting manifest list sha256:38174835b534891ecea5d19d95f2c36584083bd354778eb3adea97afdfb6ac42 done
+#15 naming to docker.io/library/cc-demo:1.0 done
+#15 unpacking to docker.io/library/cc-demo:1.0 0.0s done
+#15 DONE 0.1s
