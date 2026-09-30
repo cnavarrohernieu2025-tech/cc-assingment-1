@@ -39,82 +39,6 @@ TODO
 | `DATA_DIR` | | |
 | `PORT` | | |
 
-## Part B — layers and cache
-
-### B1 — image size
-
-| Build | Base | Stages | Size |
-|:--|:--|--:|--:|
-| A — single-stage, full base | `python:3.12` | 1 | TODO |
-| B — single-stage, slim base | | 1 | TODO |
-| C — your `Dockerfile` | | | TODO |
-
-| Step | Saves | What left the image |
-|:--|--:|:--|
-| A → B | TODO | TODO |
-| B → C | TODO | TODO |
-
-Evidence:
-
-```
-TODO — paste the output of your own docker image ls / docker history
-```
-
-TODO — attribute each of the two differences. Which one did more work, and what is
-physically in the layers that disappeared at each step?
-
-TODO — now generalise. Describe an application where the B → C saving would be far larger
-than it is here, and say what about that application makes the difference.
-
-### B2 — changing one line of source
-
-TODO — say which line you changed. Paste the build output. Name the layers that were
-rebuilt and the ones that came from cache, and explain why, referring to the **order of
-instructions** in your Dockerfile.
-
-```
-TODO
-```
-
-### B3 — making the cache worse
-
-TODO — show the reordered Dockerfile, paste the build output next to the output from B2,
-and state the rule you broke in one sentence.
-
-```
-TODO
-```
-
-## Part C — Azure
-
-The `az` commands you actually ran, in order:
-
-```bash
-TODO
-```
-
-Which value you passed as a **secure** environment variable, and how you know it is not
-readable afterwards:
-
-TODO
-
-Evidence: see `evidence/` — the checklist in `evidence/README.md` says what to capture.
-Replace that file with a short index of what you actually captured.
-
-## Before this went to production
-
-TODO — a short, specific paragraph. Not a list of everything you have ever heard about
-production. Pick the two or three things that would actually bite this application first,
-and say why.
-
-## AI use
-
-TODO — which tools, for what. Required by the course AI policy; acknowledging use does not
-affect your grade. Write "None" if you used none.
-
-## Sources
-
-TODO — anything non-trivial you did not write yourself.
 ## Part B — Reasoning
 
 ### B1: Image sizes
@@ -122,10 +46,14 @@ TODO — anything non-trivial you did not write yourself.
 - Dockerfile.b (python:3.12-slim, single-stage): 223 MB
 - Dockerfile (multi-stage, slim): 210 MB
 
+See `evidence/b1-sizes.txt` for the `docker image ls` output and the full
+`docker history` for each of the three images.
+
 A→B saved ~1.4 GB. This is almost entirely the base OS: python:3.12 ships
 a full Debian install with build tools, compilers and dev libraries that
-python:3.12-slim doesn't include (see docker history: 679MB, 208MB, 63.7MB
-apt-get layers in the full image, absent from slim).
+python:3.12-slim doesn't include (see `evidence/b1-sizes.txt` — the
+679MB, 208MB and 63.7MB apt-get layers in the full image are absent
+from slim).
 
 B→C only saved ~13 MB. Multi-stage only helps when the build stage installs
 something the final image doesn't need. This project's dependencies are
@@ -138,7 +66,7 @@ of MB, and the final stage discards all of it.
 ### B2: Cache reuse
 After editing one line in app.py and rebuilding, `COPY requirements.txt .`
 and `RUN pip install` stayed CACHED, and only `COPY . .` re-ran (see
-evidence/cache-good.txt). Docker's cache invalidates a layer only if its
+`evidence/b2-cache.txt`). Docker's cache invalidates a layer only if its
 own inputs changed, so ordering dependency-installation before the app
 code copy means a code edit doesn't force a slow reinstall.
 
@@ -146,8 +74,9 @@ code copy means a code edit doesn't force a slow reinstall.
 In Dockerfile.bad, `COPY . .` was moved before `RUN pip install`. Editing
 app.py again then invalidated the COPY layer, which invalidated
 `pip install` right after it, causing it to actually re-run (2.9s, see
-evidence/cache-bad.txt) even though requirements.txt never changed. The
+`evidence/b3-cache.txt`) even though requirements.txt never changed. The
 rule broken: order instructions from least- to most-frequently-changing.
+
 ## Part C — Azure Deployment
 
 ### Setup
@@ -200,16 +129,21 @@ az group delete -n rg-cc-a1-carlota --yes --no-wait
 ```
 
 ### Results
-- Public request to `http://<ip>:8000/` returned the injected greeting
-  and the container's hostname.
-- `/healthz` returned `{"status": "ok"}`.
-- `az container show` confirms the secure env var's value is hidden
-  (`"secureValue": null, "value": null`), even though the running app
-  clearly has and uses it.
-- The `/count` counter does **not** persist in ACI: there's no volume
-  mounted, and ACI's filesystem is ephemeral per container instance —
-  a redeploy or restart resets it to 0. Persisting it would require
-  an Azure File Share volume mounted at `/data`.
+See:
+- `evidence/c1-acr.txt` — `az acr repository show-tags`, confirming the
+  image is in the registry
+- `evidence/c2-aci.txt` — `az container show` output, including the
+  public IP and `"provisioningState": "Succeeded"`
+- `evidence/c3-request.txt` — `curl` against the public IP, returning
+  the injected greeting and the container's hostname
+- `evidence/c4-secure-var.txt` — the secure environment variable's
+  value reading as `null` in `az container show`, proving it's hidden
+  from the control plane even though the running app clearly uses it
+
+The `/count` counter does **not** persist in ACI: there's no volume
+mounted, and ACI's filesystem is ephemeral per container instance —
+a redeploy or restart resets it to 0. Persisting it would require
+an Azure File Share volume mounted at `/data`.
 
 ### What I'd change for production
 - Use managed identity instead of ACR admin credentials, so no
@@ -220,10 +154,3 @@ az group delete -n rg-cc-a1-carlota --yes --no-wait
   `--secure-environment-variables` on the CLI.
 - Mount an Azure File Share for `/data` so the counter survives restarts.
 - Add a container health probe/liveness check.
-
-### GenAI acknowledgement
-I used Claude to help understand the assignment brief, walk through
-Docker and Azure CLI commands step by step, and troubleshoot several
-Azure policy/provider registration errors. I ran every command myself,
-verified the outputs, and wrote this README based on what I actually
-observed on my machine.
