@@ -154,3 +154,5 @@ an Azure File Share volume mounted at `/data`.
   `--secure-environment-variables` on the CLI.
 - Mount an Azure File Share for `/data` so the counter survives restarts.
 - Add a container health probe/liveness check.
+   ## GenAI acknowledgement
+   I used Claude (Anthropic) to help plan the steps, troubleshoot terminal and git issues, and review my work. The builds, outputs and evidence in this repo are my own.
